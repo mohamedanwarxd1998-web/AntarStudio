@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ستوديو عنتر</title>
+
+<style>
+:root {
+  --bg: #0f0f0f;
+  --card: #1c1c1c;
+  --text: #fff;
+  --accent: #ff9800;
+}
+
+.light {
+  --bg: #f5f5f5;
+  --card: #ffffff;
+  --text: #111;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui;
+  background: var(--bg);
+  color: var(--text);
+  transition: 0.3s;
+  direction: rtl;
+}
+
+header {
+  display: flex;
+  justify-content: space-between;
+  padding: 15px;
+}
+
+button {
+  background: var(--accent);
+  border: none;
+  padding: 8px 12px;
+  cursor: pointer;
+  border-radius: 8px;
+}
+
+.drop-zone {
+  margin: 30px auto;
+  width: 80%;
+  max-width: 600px;
+  height: 250px;
+  border: 2px dashed var(--accent);
+  border-radius: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--card);
+  cursor: pointer;
+  text-align: center;
+}
+
+.drop-zone.dragover {
+  background: rgba(255,152,0,0.2);
+}
+
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px,1fr));
+  gap: 15px;
+  padding: 20px;
+}
+
+.card {
+  background: var(--card);
+  padding: 10px;
+  border-radius: 15px;
+  position: relative;
+}
+
+.card img {
+  width: 100%;
+  border-radius: 10px;
+}
+
+.actions {
+  margin-top: 5px;
+  display: flex;
+  justify-content: space-between;
+}
+
+.small-btn {
+  font-size: 12px;
+  padding: 5px;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h2 id="title">ستوديو عنتر</h2>
+  <div>
+    <button onclick="toggleTheme()">🌙</button>
+    <button onclick="toggleLang()">🌍</button>
+  </div>
+</header>
+
+<div class="drop-zone" id="dropZone">
+  <p id="dropText">اسحب الصور هنا أو اضغط للرفع</p>
+  <input type="file" id="fileInput" hidden>
+</div>
+
+<div class="gallery" id="gallery"></div>
+
+<script>
+const API_KEY = "5eb7c9cccc0826e439e6a8fd3374bddd";
+
+let lang = "ar";
+
+const text = {
+  ar: {
+    drop: "اسحب الصور هنا أو اضغط للرفع",
+    copy: "نسخ",
+    delete: "حذف"
+  },
+  en: {
+    drop: "Drop images here or click to upload",
+    copy: "Copy",
+    delete: "Delete"
+  }
+};
+
+function toggleLang() {
+  lang = lang === "ar" ? "en" : "ar";
+  document.body.dir = lang === "ar" ? "rtl" : "ltr";
+  document.getElementById("dropText").innerText = text[lang].drop;
+}
+
+function toggleTheme() {
+  document.body.classList.toggle("light");
+}
+
+const dropZone = document.getElementById("dropZone");
+const fileInput = document.getElementById("fileInput");
+
+dropZone.onclick = () => fileInput.click();
+
+dropZone.addEventListener("dragover", e => {
+  e.preventDefault();
+  dropZone.classList.add("dragover");
+});
+
+dropZone.addEventListener("dragleave", () => {
+  dropZone.classList.remove("dragover");
+});
+
+dropZone.addEventListener("drop", e => {
+  e.preventDefault();
+  dropZone.classList.remove("dragover");
+  handleFiles(e.dataTransfer.files);
+});
+
+fileInput.addEventListener("change", () => {
+  handleFiles(fileInput.files);
+});
+
+function handleFiles(files) {
+  [...files].forEach(uploadImage);
+}
+
+function uploadImage(file) {
+  const formData = new FormData();
+  formData.append("image", file);
+
+  fetch(`https://api.imgbb.com/1/upload?key=${API_KEY}`, {
+    method: "POST",
+    body: formData
+  })
+  .then(res => res.json())
+  .then(data => {
+    const url = data.data.url;
+    addToGallery(url);
+    saveImage(url);
+  });
+}
+
+function addToGallery(url) {
+  const gallery = document.getElementById("gallery");
+
+  const card = document.createElement("div");
+  card.className = "card";
+
+  card.innerHTML = `
+    <img src="${url}">
+    <div class="actions">
+      <button class="small-btn" onclick="copyLink('${url}')">${text[lang].copy}</button>
+      <button class="small-btn" onclick="deleteImage(this,'${url}')">${text[lang].delete}</button>
+    </div>
+  `;
+
+  gallery.appendChild(card);
+}
+
+function copyLink(url) {
+  navigator.clipboard.writeText(url);
+  alert("Copied!");
+}
+
+function deleteImage(btn, url) {
+  btn.closest(".card").remove();
+  let imgs = JSON.parse(localStorage.getItem("images") || "[]");
+  imgs = imgs.filter(i => i !== url);
+  localStorage.setItem("images", JSON.stringify(imgs));
+}
+
+function saveImage(url) {
+  let imgs = JSON.parse(localStorage.getItem("images") || "[]");
+  imgs.push(url);
+  localStorage.setItem("images", JSON.stringify(imgs));
+}
+
+function loadImages() {
+  const imgs = JSON.parse(localStorage.getItem("images") || "[]");
+  imgs.forEach(addToGallery);
+}
+
+loadImages();
+</script>
+
+</body>
+</html>
